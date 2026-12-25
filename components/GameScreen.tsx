@@ -27,9 +27,7 @@ const GameScreen: React.FC = () => {
 
     // Auto-save to history when rounds change or game state changes
     useEffect(() => {
-        if (rounds.length > 0) {
-            saveCurrentGame();
-        }
+        saveCurrentGame();
     }, [rounds, gameEnded, saveCurrentGame]);
 
     const totals = useMemo(() => {
@@ -52,7 +50,7 @@ const GameScreen: React.FC = () => {
         setRounds(newRounds);
         setShowNewRound(false);
 
-        if (isRoundLimitEnabled && newRounds.length >= roundLimit) {
+        if (isRoundLimitEnabled && roundLimit > 0 && newRounds.length >= roundLimit) {
             setGameEnded(true);
             setShowScores(true);
             Alert.alert(
@@ -80,9 +78,9 @@ const GameScreen: React.FC = () => {
 
     const handleSavePlayerName = useCallback(() => {
         if (tempName.trim() && editingPlayer !== null) {
-            const newPlayers = [...players];
-            newPlayers[editingPlayer].name = tempName.trim();
-            setPlayers(newPlayers);
+            setPlayers(players.map((p, idx) =>
+                idx === editingPlayer ? { ...p, name: tempName.trim() } : p
+            ));
         }
         setEditingPlayer(null);
         setTempName('');

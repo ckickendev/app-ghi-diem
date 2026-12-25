@@ -13,6 +13,8 @@ const SetupScreen: React.FC<SetupScreenProps> = ({ onStart }) => {
         players,
         setPlayers,
         updatePlayerCount,
+        rounds,
+        setRounds,
         roundLimit,
         setRoundLimit,
         isRoundLimitEnabled,
@@ -26,6 +28,27 @@ const SetupScreen: React.FC<SetupScreenProps> = ({ onStart }) => {
             return next;
         });
     }, [setPlayers]);
+
+    const handleStart = () => {
+        const isNamed = players.map(p => p.name.trim().length > 0);
+        const validPlayers = players
+            .filter((_, idx) => isNamed[idx])
+            .map(p => ({ ...p, name: p.name.trim() }));
+        if (validPlayers.length < 2) {
+            Alert.alert('Cần ít nhất 2 người chơi');
+            return;
+        }
+        if (isRoundLimitEnabled && roundLimit < 1) {
+            Alert.alert('Số vòng phải từ 1 trở lên');
+            return;
+        }
+        // Coming back here mid-game keeps the rounds, so drop the same columns there
+        if (rounds.length > 0 && validPlayers.length < players.length) {
+            setRounds(rounds.map(r => ({ ...r, scores: r.scores.filter((_, idx) => isNamed[idx]) })));
+        }
+        setPlayers(validPlayers);
+        onStart();
+    };
 
     return (
         <KeyboardAvoidingView
@@ -78,9 +101,9 @@ const SetupScreen: React.FC<SetupScreenProps> = ({ onStart }) => {
                                     <TextInput
                                         style={styles.limitInput}
                                         keyboardType="number-pad"
-                                        value={roundLimit.toString()}
+                                        value={roundLimit > 0 ? roundLimit.toString() : ''}
                                         onChangeText={(text) => {
-                                            const val = parseInt(text) || 0;
+                                            const val = parseInt(text.replace(/\D/g, ''), 10) || 0;
                                             setRoundLimit(val);
                                         }}
                                         placeholder="10"
@@ -101,14 +124,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({ onStart }) => {
                     </View>
 
                     <TouchableOpacity
-                        onPress={() => {
-                            const validPlayers = players.filter(p => p.name.trim());
-                            if (validPlayers.length < 2) {
-                                Alert.alert('Cần ít nhất 2 người chơi');
-                                return;
-                            }
-                            onStart();
-                        }}
+                        onPress={handleStart}
                         style={styles.button}
                     >
                         <Text style={styles.buttonText}>Bắt đầu</Text>

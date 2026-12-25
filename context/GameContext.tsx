@@ -110,15 +110,25 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
     const [roundLimit, setRoundLimit] = useState(10);
     const [isRoundLimitEnabled, setIsRoundLimitEnabled] = useState(false);
 
-    const player = useAudioPlayer(currentSound.source);
+    const player = useAudioPlayer(null);
 
     // Audio effects
+    // One player for the whole app: swapping its source can never leave two tracks playing.
+    // Wait for saved settings so music never starts when the user turned it off.
     useEffect(() => {
-        if (!player) return;
+        if (!player || !isLoaded) return;
         player.replace(currentSound.source);
-        player.loop = false;
-        player.muted = !isPlaySong;
-    }, [currentSound.source, player, isPlaySong]);
+    }, [player, currentSound.source, isLoaded]);
+
+    useEffect(() => {
+        if (!player || !isLoaded) return;
+        player.loop = true;
+        if (isPlaySong && AppState.currentState !== 'background') {
+            player.play();
+        } else {
+            player.pause();
+        }
+    }, [player, currentSound.source, isPlaySong, isLoaded]);
 
     useEffect(() => {
         const subscription = AppState.addEventListener('change', nextAppState => {
@@ -216,7 +226,13 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
     }, [rounds.length]);
 
     const saveCurrentGame = useCallback(() => {
-        if (rounds.length === 0) return;
+        if (rounds.length === 0) {
+            // Every round was deleted: drop the stale session from history
+            if (currentGameId !== null) {
+                setHistory(prev => prev.filter(s => s.id !== currentGameId));
+            }
+            return;
+        }
         const sessionId = currentGameId || Date.now();
         const newSession: GameSession = {
             id: sessionId,
@@ -229,6 +245,12 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         setHistory(prev => {
             const index = prev.findIndex(s => s.id === sessionId);
             if (index !== -1) {
+                // Just viewing a game must not bump its date
+                const old = prev[index];
+                const isUnchanged = old.isEnded === newSession.isEnded
+                    && JSON.stringify(old.players) === JSON.stringify(newSession.players)
+                    && JSON.stringify(old.rounds) === JSON.stringify(newSession.rounds);
+                if (isUnchanged) return prev;
                 const newHistory = [...prev];
                 newHistory[index] = newSession;
                 return newHistory;
@@ -253,7 +275,7 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         }
         setPlayers(session.players);
         setRounds(session.rounds);
-        setGameEnded(false);
+        setGameEnded(session.isEnded);
         setCurrentGameId(session.id);
     }, [rounds.length, saveCurrentGame]);
 

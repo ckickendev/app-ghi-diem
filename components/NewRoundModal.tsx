@@ -76,14 +76,14 @@ const NewRoundModal: React.FC<NewRoundModalProps> = ({ visible, onClose, players
 
                     <ScrollView style={styles.modalBody}>
                         <View style={styles.playersList}>
-                            {players.map((player, idx) => (
+                            {players.map((player, idx) => player.name ? (
                                 <ScoreInputRow
                                     key={idx}
                                     player={player}
                                     score={newRoundScores[idx] || ''}
                                     onChangeScore={(val) => handleScoreChange(idx, val)}
                                 />
-                            ))}
+                            ) : null)}
                         </View>
 
                         <View style={[

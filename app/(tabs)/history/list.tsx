@@ -28,16 +28,21 @@ export default function HistoryIndex() {
 
     const renderItem = ({ item }: { item: GameSession }) => {
         const isCurrentGame = item.id === currentGameId;
+        const isPlaying = isCurrentGame && !item.isEnded;
 
         // Calculate winner & total scores for summary
-        const totals = item.players.map((_, pIdx) =>
-            item.rounds.reduce((sum, r) => sum + r.scores[pIdx], 0)
-        );
+        // Pair each total with its player before filtering out unnamed slots
+        const standings = item.players
+            .map((p, pIdx) => ({
+                name: p.name,
+                total: item.rounds.reduce((sum, r) => sum + (r.scores[pIdx] ?? 0), 0)
+            }))
+            .filter(p => p.name);
 
         // Find winner/leader (max score)
-        const maxScore = Math.max(...totals);
-        const winnerIdx = totals.indexOf(maxScore);
-        const winner = item.players[winnerIdx];
+        const winner = standings.reduce<typeof standings[number] | undefined>(
+            (best, p) => (!best || p.total > best.total ? p : best), undefined
+        );
 
         const handlePress = () => {
             if (isCurrentGame) {
@@ -50,7 +55,7 @@ export default function HistoryIndex() {
 
         return (
             <TouchableOpacity onPress={handlePress} activeOpacity={0.7}>
-                <View style={[styles.historyCard, isCurrentGame && styles.activeCard]}>
+                <View style={[styles.historyCard, isPlaying && styles.activeCard]}>
                     <View style={styles.cardHeader}>
                         <Text style={styles.dateText}>
                             {new Date(item.date).toLocaleDateString('vi-VN', {
@@ -61,25 +66,25 @@ export default function HistoryIndex() {
                                 year: 'numeric'
                             })}
                         </Text>
-                        <View style={[styles.badge, (isCurrentGame || !item.isEnded) && styles.activeBadge]}>
-                            <Text style={[styles.badgeText, (isCurrentGame || !item.isEnded) && styles.activeBadgeText]}>
-                                {isCurrentGame ? 'Đang chơi' : item.isEnded ? 'Đã xong' : 'Chưa xong'}
+                        <View style={[styles.badge, (isPlaying || !item.isEnded) && styles.activeBadge]}>
+                            <Text style={[styles.badgeText, (isPlaying || !item.isEnded) && styles.activeBadgeText]}>
+                                {isPlaying ? 'Đang chơi' : item.isEnded ? 'Đã xong' : 'Chưa xong'}
                             </Text>
                         </View>
                     </View>
 
-                    <View style={[styles.winnerSection, isCurrentGame && styles.activeWinnerSection]}>
-                        <Trophy size={16} color={isCurrentGame ? "#3b82f6" : "#fbbf24"} />
-                        <Text style={[styles.winnerText, isCurrentGame && styles.activeWinnerText]}>
-                            {isCurrentGame ? 'Dẫn đầu: ' : 'Thắng: '}
-                            <Text style={{ fontWeight: 'bold' }}>{winner?.name || 'Unknown'}</Text> ({maxScore})
+                    <View style={[styles.winnerSection, isPlaying && styles.activeWinnerSection]}>
+                        <Trophy size={16} color={isPlaying ? "#3b82f6" : "#fbbf24"} />
+                        <Text style={[styles.winnerText, isPlaying && styles.activeWinnerText]}>
+                            {isPlaying ? 'Dẫn đầu: ' : 'Thắng: '}
+                            <Text style={{ fontWeight: 'bold' }}>{winner?.name || 'Unknown'}</Text> ({winner?.total ?? 0})
                         </Text>
                     </View>
 
                     <View style={styles.playersList}>
-                        {item.players.filter(p => p.name).map((p, idx) => (
+                        {standings.map((p, idx) => (
                             <Text key={idx} style={styles.playerText}>
-                                {p.name}: {totals[idx]}
+                                {p.name}: {p.total}
                             </Text>
                         ))}
                     </View>
